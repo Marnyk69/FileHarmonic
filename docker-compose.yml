@@ -1,0 +1,15 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: .         # <---- MUSÍ být tečka!
+      dockerfile: Dockerfile
+    container_name: fastshare_api
+    restart: unless-stopped
+    environment:
+      - FASTSHARE_USER=tvoje_jmeno
+      - FASTSHARE_PASS=tvoje_heslo
+      - TMDB_API_KEY=tvuj_tmdb_api_klic
+    ports:
+      - "8000:8000"

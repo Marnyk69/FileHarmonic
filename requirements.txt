@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+httpx
+aiofiles
+requests
+pymediainfo
+guessit
+babelfish
+python-multipart

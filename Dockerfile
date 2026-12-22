@@ -18,8 +18,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Expozice portu
-EXPOSE 8000
+# Expozice portů: HTTP a HTTPS (HTTPS se zapne nastavením SSL_CERTFILE a SSL_KEYFILE)
+EXPOSE 8000 8443
 
 # Spuštění serveru
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "server.py"]

@@ -11,5 +11,13 @@ services:
       - FASTSHARE_USER=tvoje_jmeno
       - FASTSHARE_PASS=tvoje_heslo
       - TMDB_API_KEY=tvuj_tmdb_api_klic
+      # HTTPS: certifikát a klíč leží na serveru v adresáři ./certs
+      - SSL_CERTFILE=/certs/fullchain.pem
+      - SSL_KEYFILE=/certs/privkey.pem
+      # Odkomentováním vypnete HTTP a služba poběží pouze přes HTTPS
+      # - HTTP_PORT=off
+    volumes:
+      - ./certs:/certs:ro
     ports:
-      - "8000:8000"
+      - "8000:8000"   # HTTP
+      - "8443:8443"   # HTTPS

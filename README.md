@@ -15,11 +15,11 @@ Fileharmonic je jednoduchá aplikace pro vyhledávání a zobrazení relevantní
 
 ## Spuštění na Linuxu v Dockeru
 
-Server potřebuje Docker, volný port `8000` a síťový přístup ke službám FastShare a TMDB. Dockerfile zajišťuje instalaci Pythonu, MediaInfo a dalších závislostí.
+Server potřebuje Docker, volné porty `8000` (HTTP) a `8443` (HTTPS) a síťový přístup ke službám FastShare a TMDB. Dockerfile zajišťuje instalaci Pythonu, MediaInfo a dalších závislostí.
 
 ### Konfigurace serveru
 
-Správce uloží do samostatného adresáře na serveru soubory `Dockerfile`, `requirements.txt`, `main.py` a `video_metadata.py`. V domovském adresáři mimo složku projektu vytvoří soubor s klíčem k TMDB.
+Správce uloží do samostatného adresáře na serveru soubory `Dockerfile`, `requirements.txt`, `server.py`, `main.py` a `video_metadata.py`. V domovském adresáři mimo složku projektu vytvoří soubor s klíčem k TMDB.
 
 ```bash
 umask 077
@@ -42,11 +42,51 @@ docker run -d --name fileharmonic --restart unless-stopped \
   --env-file "$HOME/fileharmonic.env" -p 8000:8000 fileharmonic
 ```
 
-Průběh spuštění zobrazí příkaz `docker logs --tail 50 fileharmonic`. Po spuštění je na adrese `http://IP_SERVERU:8000/docs` dostupná interaktivní dokumentace HTTP API.
+Průběh spuštění zobrazí příkaz `docker logs --tail 50 fileharmonic`. Po spuštění je na adrese `http://IP_SERVERU:8000/docs` dostupná interaktivní dokumentace HTTP API, při zapnutém HTTPS také na `https://IP_SERVERU:8443/docs`.
+
+### HTTPS
+
+Aplikace naslouchá přes HTTP na portu `8000`. Když správce předá certifikát a privátní klíč, spustí současně i HTTPS na portu `8443`. Klient posílá při každém hledání heslo k FastShare, proto by mimo domácí síť měl používat výhradně HTTPS.
+
+| Proměnná | Výchozí hodnota | Význam |
+| --- | --- | --- |
+| `SSL_CERTFILE` | nenastaveno | Cesta k certifikátu ve formátu PEM uvnitř kontejneru. Soubor má obsahovat celý řetězec certifikátů (`fullchain.pem`). |
+| `SSL_KEYFILE` | nenastaveno | Cesta k privátnímu klíči ve formátu PEM uvnitř kontejneru. |
+| `HTTPS_PORT` | `8443` | Port pro HTTPS. |
+| `HTTP_PORT` | `8000` | Port pro HTTP. Hodnota `off` HTTP vypne a služba poběží pouze přes HTTPS. |
+
+#### Certifikát
+
+Pro server s doménou správce použije certifikát od certifikační autority, například od Let's Encrypt získaný nástrojem certbot. Pro přístup přes IP adresu vytvoří certifikát podepsaný sám sebou. V příkazu nahradí `IP_SERVERU` skutečnou IP adresou serveru.
+
+```bash
+mkdir -p "$HOME/fileharmonic-certs"
+openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=fileharmonic" \
+  -addext "subjectAltName=IP:IP_SERVERU" \
+  -keyout "$HOME/fileharmonic-certs/privkey.pem" -out "$HOME/fileharmonic-certs/fullchain.pem"
+```
+
+Certifikátu podepsanému sám sebou klient nedůvěřuje. Správce mu proto předá soubor `fullchain.pem` jako důvěryhodný certifikát, jinak klient spojení odmítne. Soubor `privkey.pem` zůstává pouze na serveru.
+
+#### Spuštění s HTTPS
+
+Správce připojí adresář s certifikátem do kontejneru jen pro čtení a nastaví cesty k souborům.
+
+```bash
+docker run -d --name fileharmonic --restart unless-stopped \
+  --env-file "$HOME/fileharmonic.env" \
+  -v "$HOME/fileharmonic-certs:/certs:ro" \
+  -e SSL_CERTFILE=/certs/fullchain.pem -e SSL_KEYFILE=/certs/privkey.pem \
+  -p 8000:8000 -p 8443:8443 fileharmonic
+```
+
+Pro provoz pouze přes HTTPS správce přidá `-e HTTP_PORT=off` a vynechá `-p 8000:8000`.
+
+Certifikát od Let's Encrypt leží v `/etc/letsencrypt/live/DOMENA/` jako symbolické odkazy do `/etc/letsencrypt/archive/`. Správce proto připojí celý adresář volbou `-v /etc/letsencrypt:/etc/letsencrypt:ro` a nastaví `SSL_CERTFILE=/etc/letsencrypt/live/DOMENA/fullchain.pem` a `SSL_KEYFILE=/etc/letsencrypt/live/DOMENA/privkey.pem`. Aplikace načítá certifikát pouze při startu. Po obnovení certifikátu ji proto restartuje, například volbou certbotu `--deploy-hook "docker restart fileharmonic"`.
 
 ## Připojení klientské aplikace
 
-Klient předává přihlašovací údaje k FastShare při každém hledání. Obě rozhraní přijímají stejná pole.
+Klient se připojuje na adresu `http://IP_SERVERU:8000`, při zapnutém HTTPS na `https://IP_SERVERU:8443`. Klient předává přihlašovací údaje k FastShare při každém hledání. Obě rozhraní přijímají stejná pole.
 
 | Pole | Význam |
 | --- | --- |
@@ -62,7 +102,7 @@ Klient odešle formulář metodou `POST` na adresu `/api/process`. Odpověď obs
 
 ### WebSocket
 
-Klient pro každé hledání otevře spojení na `ws://IP_SERVERU:8000/api/process/ws` a v první zprávě odešle vstupní pole jako JSON. Během hledání dostává zprávy typu `progress` s názvem fáze (`phase`), počtem zpracovaných položek (`processed`) a celkovým počtem (`total`).
+Klient pro každé hledání otevře spojení na `ws://IP_SERVERU:8000/api/process/ws`, přes HTTPS na `wss://IP_SERVERU:8443/api/process/ws`, a v první zprávě odešle vstupní pole jako JSON. Během hledání dostává zprávy typu `progress` s názvem fáze (`phase`), počtem zpracovaných položek (`processed`) a celkovým počtem (`total`).
 
 | Fáze | Co služba počítá |
 | --- | --- |

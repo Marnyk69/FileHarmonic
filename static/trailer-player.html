@@ -5,8 +5,9 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Upoutávka · StreaMark</title>
     <style>
-      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
-      #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+      #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; }
+      .trailer-playing #player { opacity: 1; }
     </style>
   </head>
   <body>
@@ -35,6 +36,11 @@
             },
             events: {
               onReady: ({ target }) => target.playVideo(),
+              onStateChange: ({ data }) => {
+                if (data === YT.PlayerState.PLAYING) {
+                  document.documentElement.classList.add("trailer-playing");
+                }
+              },
               onAutoplayBlocked: ({ target }) => {
                 if (triedMuted) {
                   reportError();

@@ -3,17 +3,20 @@ import logging
 import os
 import re
 import unicodedata
+from pathlib import Path
 from typing import Annotated
 
 import httpx
 from fastapi import FastAPI, Form, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from guessit import guessit
 from pydantic import BaseModel, Field
 
 from video_metadata import analyze_metadata
 
 FASTSHARE_API = "https://fastshare.cz/api/api_kodi.php"
+TRAILER_PLAYER = Path(__file__).with_name("static") / "trailer-player.html"
 TMDB_BASE = "https://api.themoviedb.org/3"
 TMDB_API_KEY = os.getenv("TMDB_API_KEY", "")
 MAX_SIZE_BYTES = 15 * 1024**3
@@ -281,6 +284,12 @@ async def search(request: SearchRequest, send=None):
 @app.post("/api/process")
 async def process(request: Annotated[SearchRequest, Form()]):
     return await search(request)
+
+
+@app.get("/trailer-player.html", include_in_schema=False)
+async def trailer_player():
+    """Přehrávač upoutávek z YouTube pro TV aplikaci, která ho vkládá do iframe."""
+    return FileResponse(TRAILER_PLAYER)
 
 
 async def wait_for_cancel(websocket):

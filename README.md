@@ -19,7 +19,7 @@ Server potřebuje Docker, volné porty `8000` (HTTP) a `8443` (HTTPS) a síťov�
 
 ### Konfigurace serveru
 
-Správce uloží do samostatného adresáře na serveru soubory `Dockerfile`, `requirements.txt`, `server.py`, `main.py` a `video_metadata.py`. V domovském adresáři mimo složku projektu vytvoří soubor s klíčem k TMDB.
+Správce uloží do samostatného adresáře na serveru soubory `Dockerfile`, `requirements.txt`, `server.py`, `main.py`, `video_metadata.py` a `static/trailer-player.html`. V domovském adresáři mimo složku projektu vytvoří soubor s klíčem k TMDB.
 
 ```bash
 umask 077
@@ -112,6 +112,12 @@ Klient pro každé hledání otevře spojení na `ws://IP_SERVERU:8000/api/proce
 | `metadata` | Soubory zpracované při analýze metadat |
 
 Po dokončení server odešle zprávu typu `result` s polem `results`. Při chybě odešle zprávu typu `error`. Klient může hledání přerušit zprávou `{"type":"cancel"}`, kterou server potvrdí zprávou `{"type":"cancelled"}`. Hledání skončí také při odpojení klienta.
+
+### Přehrávač upoutávek
+
+Služba vystavuje na adrese `/trailer-player.html` stránku, která přehrává upoutávku z YouTube. Aplikace pro Tizen ji vkládá do rámce `iframe` a identifikátor videa předává v parametru `video`, například `https://IP_SERVERU:8443/trailer-player.html?video=aqz-KE-bpKQ`. Aplikace pro Tizen si takovou stránku nemůže vytvořit lokálně, protože přehrávač YouTube vyžaduje stránku načtenou z webové adresy. Server poskytuje pouze HTML stránku, video načítá přehrávač přímo z YouTube. V aplikaci pro Tizen se adresa stránky nastavuje v proměnné `VITE_TIZEN_YOUTUBE_PLAYER_URL`.
+
+Soubor `static/trailer-player.html` je kopií souboru `public/trailer-player.html` z klientské aplikace. Po změně přehrávače v klientské aplikaci správce soubor nahradí a znovu sestaví image.
 
 ## Podmínky užití
 
